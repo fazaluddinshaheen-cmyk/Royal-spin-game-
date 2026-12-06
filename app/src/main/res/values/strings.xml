@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">Royal Spin</string>
+    <string name="app_tagline">Social Arcade &amp; Virtual Coin Lounge</string>
+    <string name="virtual_coins_notice">Virtual coins only — for entertainment &amp; simulation. No real-money gambling.</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="sign_in_subtitle">Sign in or register instantly with your Google account</string>
+    <string name="admin_note_auth">Admin access is protected by verified Google Sign-In.</string>
+    <string name="search_game_hint">Enter the game name here</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_promo">Promo</string>
+    <string name="nav_deposit">Deposit</string>
+    <string name="nav_earn">Earn</string>
+    <string name="nav_menu">Menu</string>
+    <string name="cat_all">All</string>
+    <string name="cat_slots">Slots</string>
+    <string name="cat_fishing">Fishing</string>
+    <string name="cat_crash">Crash</string>
+    <string name="cat_wheel">Wheel</string>
+    <string name="badge_hot">Hot</string>
+    <string name="badge_new">New</string>
+    <string name="badge_jackpot">JACKPOT</string>
+    <string name="wallet_title">Coin Wallet</string>
+    <string name="wallet_deposit_tab">Deposit</string>
+    <string name="wallet_withdraw_tab">Withdraw</string>
+    <string name="wallet_history_tab">History</string>
+    <string name="admin_panel_title">Admin Control Panel</string>
+    <string name="admin_tab_games">Game %</string>
+    <string name="admin_tab_requests">Requests</string>
+    <string name="admin_tab_methods">Methods</string>
+    <string name="admin_tab_players">Players</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="back_cd">Navigate back</string>
+    <string name="play_game_cd">Play game</string>
+</resources>

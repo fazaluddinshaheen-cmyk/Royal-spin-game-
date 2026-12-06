@@ -1,0 +1,6 @@
+{
+  "name": "Royal Spin",
+  "description": "Social arcade game lobby with playable mini-games, daily leaderboard, virtual coin wallet requests, and an admin control panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

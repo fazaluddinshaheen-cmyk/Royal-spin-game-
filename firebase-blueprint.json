@@ -1,0 +1,267 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile, virtual coin wallet, VIP progression, and bonus streak.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID (immutable)." },
+        "displayName": { "type": "string", "description": "Player display name (1-40 chars)." },
+        "email": { "type": "string", "description": "Private Google account email (PII)." },
+        "phoneNumber": { "type": "string", "description": "Optional registered mobile number (PII, 0-20 chars)." },
+        "avatarIndex": { "type": "integer", "description": "Selected avatar portrait index (0-5)." },
+        "balance": { "type": "number", "description": "Virtual coin balance." },
+        "vipLevel": { "type": "integer", "description": "VIP tier (1-10)." },
+        "totalWon": { "type": "number", "description": "Lifetime virtual coins won." },
+        "totalWagered": { "type": "number", "description": "Lifetime virtual coins played." },
+        "spinsCount": { "type": "integer", "description": "Total rounds played." },
+        "dailyStreak": { "type": "integer", "description": "Consecutive daily check-in streak." },
+        "lastBonusEpochDay": { "type": "integer", "description": "Epoch day of last daily bonus claim." },
+        "referralCode": { "type": "string", "description": "Shareable invite code." },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"], "description": "Account play status controlled by admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "avatarIndex",
+        "balance",
+        "vipLevel",
+        "totalWon",
+        "totalWagered",
+        "spinsCount",
+        "dailyStreak",
+        "lastBonusEpochDay",
+        "referralCode",
+        "accountStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII daily/lifetime leaderboard card entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Player UID." },
+        "displayName": { "type": "string", "description": "Public player handle." },
+        "avatarIndex": { "type": "integer", "description": "Avatar index (0-5)." },
+        "vipLevel": { "type": "integer", "description": "VIP tier (1-10)." },
+        "totalWon": { "type": "number", "description": "Total virtual coins won." },
+        "biggestWin": { "type": "number", "description": "Single biggest round payout." },
+        "listed": { "type": "boolean", "description": "True when visible on leaderboard." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "displayName", "avatarIndex", "vipLevel", "totalWon", "biggestWin", "listed", "createdAt", "updatedAt"]
+    },
+    "GameConfig": {
+      "title": "GameConfig",
+      "description": "Arcade game metadata and admin-tuned payout percentage (RTP) settings.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Display name of the game." },
+        "subtitle": { "type": "string", "description": "Short tagline." },
+        "category": { "type": "string", "enum": ["SLOTS", "FISHING", "CRASH", "WHEEL"] },
+        "engineType": { "type": "string", "enum": ["SLOT_3X3", "CRASH", "WHEEL", "FISHING"] },
+        "artworkKey": { "type": "string", "description": "Local artwork key." },
+        "rtpPercent": { "type": "integer", "description": "Configured return-to-player percentage (10-99)." },
+        "winBoostDelta": { "type": "integer", "description": "Admin quick up/down percentage delta (-40 to +40)." },
+        "volatility": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "minBet": { "type": "number", "description": "Minimum virtual coin bet." },
+        "maxBet": { "type": "number", "description": "Maximum virtual coin bet." },
+        "jackpotPool": { "type": "number", "description": "Display jackpot pool value." },
+        "badge": { "type": "string", "enum": ["NONE", "HOT", "NEW"] },
+        "featured": { "type": "boolean", "description": "Whether displayed as a tall hero card." },
+        "enabled": { "type": "boolean", "description": "Whether active for players." },
+        "sortOrder": { "type": "integer", "description": "Grid display order." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": [
+        "title", "subtitle", "category", "engineType", "artworkKey",
+        "rtpPercent", "winBoostDelta", "volatility", "minBet", "maxBet",
+        "jackpotPool", "badge", "featured", "enabled", "sortOrder",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PaymentMethod": {
+      "title": "PaymentMethod",
+      "description": "Admin-managed virtual coin top-up (deposit) or redemption (withdrawal) channel.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Channel display name." },
+        "direction": { "type": "string", "enum": ["DEPOSIT", "WITHDRAW", "BOTH"] },
+        "accountTitle": { "type": "string", "description": "Admin desk or account holder label." },
+        "accountNumber": { "type": "string", "description": "Admin reference handle or number." },
+        "instructions": { "type": "string", "description": "Optional transfer or redemption note." },
+        "minAmount": { "type": "number", "description": "Minimum virtual coin amount." },
+        "maxAmount": { "type": "number", "description": "Maximum virtual coin amount." },
+        "enabled": { "type": "boolean", "description": "Whether visible to players." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["name", "direction", "accountTitle", "accountNumber", "instructions", "minAmount", "maxAmount", "enabled", "createdAt", "updatedAt"]
+    },
+    "WalletRequest": {
+      "title": "WalletRequest",
+      "description": "Player virtual coin deposit or withdrawal request reviewed by admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Requesting player UID." },
+        "userDisplayName": { "type": "string", "description": "Player display name snapshot." },
+        "requestType": { "type": "string", "enum": ["DEPOSIT", "WITHDRAW"] },
+        "methodId": { "type": "string", "description": "Referenced PaymentMethod document ID." },
+        "methodName": { "type": "string", "description": "PaymentMethod name snapshot." },
+        "amount": { "type": "number", "description": "Requested virtual coin amount." },
+        "accountRef": { "type": "string", "description": "Transaction reference or receiving label." },
+        "note": { "type": "string", "description": "Optional player note." },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "adminNote": { "type": "string", "description": "Optional admin review note." },
+        "reviewedBy": { "type": "string", "description": "UID of reviewing admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "userDisplayName", "requestType", "methodId", "methodName", "amount", "accountRef", "status", "createdAt", "updatedAt"]
+    },
+    "GameHistoryRecord": {
+      "title": "GameHistoryRecord",
+      "description": "Immutable per-round play log nested under each user.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "description": "Game ID played." },
+        "gameTitle": { "type": "string", "description": "Game title snapshot." },
+        "betAmount": { "type": "number", "description": "Virtual coins played." },
+        "payoutAmount": { "type": "number", "description": "Virtual coins won." },
+        "multiplier": { "type": "number", "description": "Effective win multiplier." },
+        "rtpSnapshot": { "type": "integer", "description": "Effective RTP % used for round." },
+        "outcomeSummary": { "type": "string", "description": "Short round result summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["gameId", "gameTitle", "betAmount", "payoutAmount", "multiplier", "rtpSnapshot", "outcomeSummary", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global admin-controlled payout offset, wallet switches, and promo banner text.",
+      "type": "object",
+      "properties": {
+        "globalRtpOffset": { "type": "integer", "description": "Global RTP % up/down adjustment (-30 to +30)." },
+        "depositsEnabled": { "type": "boolean", "description": "Master switch for player deposit requests." },
+        "withdrawalsEnabled": { "type": "boolean", "description": "Master switch for player withdrawal requests." },
+        "bannerTitle": { "type": "string", "description": "Lobby promo banner title." },
+        "bannerPrizeText": { "type": "string", "description": "Lobby prize pool text." },
+        "welcomeBonus": { "type": "number", "description": "Welcome bonus display value." },
+        "dailyBonusCoins": { "type": "number", "description": "Daily check-in virtual coins." },
+        "adminDisplayName": { "type": "string", "description": "Displayed admin handle." },
+        "maintenanceMode": { "type": "boolean", "description": "When true, non-admin players see maintenance screen." },
+        "maintenanceMessage": { "type": "string", "description": "Custom maintenance announcement shown to players." },
+        "maintenanceEta": { "type": "string", "description": "Estimated return time label." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": [
+        "globalRtpOffset", "depositsEnabled", "withdrawalsEnabled",
+        "bannerTitle", "bannerPrizeText", "welcomeBonus", "dailyBonusCoins",
+        "adminDisplayName", "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Delegated admin authorization document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "description": "Admin handle label." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["label", "createdAt"]
+    },
+    "AdminSecurity": {
+      "title": "AdminSecurity",
+      "description": "Salted PBKDF2-HMAC-SHA256 hash of Admin Master Code (admin-only access).",
+      "type": "object",
+      "properties": {
+        "pinSalt": { "type": "string", "description": "Base64 random salt." },
+        "pinHash": { "type": "string", "description": "Base64 PBKDF2-HMAC-SHA256 hash." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["pinSalt", "pinHash", "updatedAt"]
+    },
+    "SupportChatThread": {
+      "title": "SupportChatThread",
+      "description": "Real-time live support chat thread summary between a player and admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Player UID." },
+        "userDisplayName": { "type": "string", "description": "Player display name." },
+        "userPhone": { "type": "string", "description": "Player registered mobile number." },
+        "lastMessage": { "type": "string", "description": "Preview of last message." },
+        "lastSenderRole": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "unreadForAdmin": { "type": "integer", "description": "Unread message count for admin." },
+        "unreadForUser": { "type": "integer", "description": "Unread message count for player." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "userDisplayName", "userPhone", "lastMessage", "lastSenderRole", "unreadForAdmin", "unreadForUser", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable live support chat message.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "description": "Sender Firebase Auth UID." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "senderRole": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "text": { "type": "string", "description": "Message body (1-500 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["senderId", "senderName", "senderRole", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player accounts, mobile number, and virtual coin balances."
+    },
+    "/users/{userId}/game_history/{spinId}": {
+      "schema": { "$ref": "#/entities/GameHistoryRecord" },
+      "description": "Immutable round play history per player."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII leaderboard entries."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameConfig" },
+      "description": "Playable arcade games and admin RTP % configuration."
+    },
+    "/payment_methods/{methodId}": {
+      "schema": { "$ref": "#/entities/PaymentMethod" },
+      "description": "Admin-managed deposit and withdrawal methods."
+    },
+    "/wallet_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/WalletRequest" },
+      "description": "Deposit and withdrawal requests approved or rejected by admin."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Global arcade control and maintenance mode document (global)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Explicit admin UID registry."
+    },
+    "/admin_security/{docId}": {
+      "schema": { "$ref": "#/entities/AdminSecurity" },
+      "description": "Admin-only salted Master Code hash document (master_code)."
+    },
+    "/support_chats/{userId}": {
+      "schema": { "$ref": "#/entities/SupportChatThread" },
+      "description": "Live support chat threads keyed by player UID."
+    },
+    "/support_chats/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable live support chat messages per player thread."
+    }
+  }
+}

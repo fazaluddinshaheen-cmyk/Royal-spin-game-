@@ -1,0 +1,538 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped admin verified via email + email_verified (zero DB reads, safe for list rules)
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             'email' in request.auth.token &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email == 'fazaluddinshaheen@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    // Full admin check for single-document operations (supports delegated admins in /admins/{uid})
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUser(data, docUserId) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'email', 'avatarIndex', 'balance', 'vipLevel',
+               'totalWon', 'totalWagered', 'spinsCount', 'dailyStreak', 'lastBonusEpochDay',
+               'referralCode', 'accountStatus', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'email', 'phoneNumber', 'avatarIndex', 'balance', 'vipLevel',
+               'totalWon', 'totalWagered', 'spinsCount', 'dailyStreak', 'lastBonusEpochDay',
+               'referralCode', 'accountStatus', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == docUserId && isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.email is string && data.email.size() <= 120 &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 20 && data.phoneNumber.matches('^[0-9+\\-\\s]*$'))) &&
+             data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex <= 5 &&
+             data.balance is number && data.balance >= 0 && data.balance <= 1000000000 &&
+             data.vipLevel is int && data.vipLevel >= 1 && data.vipLevel <= 10 &&
+             data.totalWon is number && data.totalWon >= 0 && data.totalWon <= 1000000000 &&
+             data.totalWagered is number && data.totalWagered >= 0 && data.totalWagered <= 1000000000 &&
+             data.spinsCount is int && data.spinsCount >= 0 && data.spinsCount <= 100000000 &&
+             data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 3650 &&
+             data.lastBonusEpochDay is int && data.lastBonusEpochDay >= 0 && data.lastBonusEpochDay <= 100000 &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 16 &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboard(data, docUserId) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'avatarIndex', 'vipLevel',
+               'totalWon', 'biggestWin', 'listed', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'avatarIndex', 'vipLevel',
+               'totalWon', 'biggestWin', 'listed', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == docUserId && isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex <= 5 &&
+             data.vipLevel is int && data.vipLevel >= 1 && data.vipLevel <= 10 &&
+             data.totalWon is number && data.totalWon >= 0 && data.totalWon <= 1000000000 &&
+             data.biggestWin is number && data.biggestWin >= 0 && data.biggestWin <= 1000000000 &&
+             data.listed is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGame(data) {
+      return data.keys().hasAll([
+               'title', 'subtitle', 'category', 'engineType', 'artworkKey',
+               'rtpPercent', 'winBoostDelta', 'volatility', 'minBet', 'maxBet',
+               'jackpotPool', 'badge', 'featured', 'enabled', 'sortOrder',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'title', 'subtitle', 'category', 'engineType', 'artworkKey',
+               'rtpPercent', 'winBoostDelta', 'volatility', 'minBet', 'maxBet',
+               'jackpotPool', 'badge', 'featured', 'enabled', 'sortOrder',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 50 &&
+             data.subtitle is string && data.subtitle.size() <= 80 &&
+             data.category in ['SLOTS', 'FISHING', 'CRASH', 'WHEEL'] &&
+             data.engineType in ['SLOT_3X3', 'CRASH', 'WHEEL', 'FISHING'] &&
+             data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 32 &&
+             data.rtpPercent is int && data.rtpPercent >= 10 && data.rtpPercent <= 99 &&
+             data.winBoostDelta is int && data.winBoostDelta >= -40 && data.winBoostDelta <= 40 &&
+             data.volatility in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.minBet is number && data.minBet >= 1 && data.minBet <= 10000 &&
+             data.maxBet is number && data.maxBet >= data.minBet && data.maxBet <= 100000 &&
+             data.jackpotPool is number && data.jackpotPool >= 0 && data.jackpotPool <= 999999999 &&
+             data.badge in ['NONE', 'HOT', 'NEW'] &&
+             data.featured is bool &&
+             data.enabled is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentMethod(data) {
+      return data.keys().hasAll([
+               'name', 'direction', 'accountTitle', 'accountNumber', 'instructions',
+               'minAmount', 'maxAmount', 'enabled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'name', 'direction', 'accountTitle', 'accountNumber', 'instructions',
+               'minAmount', 'maxAmount', 'enabled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 40 &&
+             data.direction in ['DEPOSIT', 'WITHDRAW', 'BOTH'] &&
+             data.accountTitle is string && data.accountTitle.size() >= 1 && data.accountTitle.size() <= 60 &&
+             data.accountNumber is string && data.accountNumber.size() >= 1 && data.accountNumber.size() <= 60 &&
+             data.instructions is string && data.instructions.size() <= 200 &&
+             data.minAmount is number && data.minAmount >= 10 && data.minAmount <= 1000000 &&
+             data.maxAmount is number && data.maxAmount >= data.minAmount && data.maxAmount <= 10000000 &&
+             data.enabled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWalletRequest(data) {
+      return data.keys().hasAll([
+               'userId', 'userDisplayName', 'requestType', 'methodId', 'methodName',
+               'amount', 'accountRef', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'userDisplayName', 'requestType', 'methodId', 'methodName',
+               'amount', 'accountRef', 'note', 'status', 'adminNote', 'reviewedBy',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && isValidId(data.userId) &&
+             data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 40 &&
+             data.requestType in ['DEPOSIT', 'WITHDRAW'] &&
+             data.methodId is string && isValidId(data.methodId) &&
+             data.methodName is string && data.methodName.size() >= 1 && data.methodName.size() <= 40 &&
+             data.amount is number && data.amount >= 10 && data.amount <= 10000000 &&
+             data.accountRef is string && data.accountRef.size() >= 2 && data.accountRef.size() <= 80 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 160)) &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 160)) &&
+             (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGameHistory(data) {
+      return data.keys().hasAll([
+               'gameId', 'gameTitle', 'betAmount', 'payoutAmount',
+               'multiplier', 'rtpSnapshot', 'outcomeSummary', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'gameId', 'gameTitle', 'betAmount', 'payoutAmount',
+               'multiplier', 'rtpSnapshot', 'outcomeSummary', 'createdAt'
+             ]) &&
+             data.gameId is string && isValidId(data.gameId) &&
+             data.gameTitle is string && data.gameTitle.size() >= 1 && data.gameTitle.size() <= 50 &&
+             data.betAmount is number && data.betAmount >= 1 && data.betAmount <= 100000 &&
+             data.payoutAmount is number && data.payoutAmount >= 0 && data.payoutAmount <= 10000000 &&
+             data.multiplier is number && data.multiplier >= 0 && data.multiplier <= 1000 &&
+             data.rtpSnapshot is int && data.rtpSnapshot >= 10 && data.rtpSnapshot <= 99 &&
+             data.outcomeSummary is string && data.outcomeSummary.size() >= 1 && data.outcomeSummary.size() <= 80 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+               'globalRtpOffset', 'depositsEnabled', 'withdrawalsEnabled',
+               'bannerTitle', 'bannerPrizeText', 'welcomeBonus', 'dailyBonusCoins',
+               'adminDisplayName', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'globalRtpOffset', 'depositsEnabled', 'withdrawalsEnabled',
+               'bannerTitle', 'bannerPrizeText', 'welcomeBonus', 'dailyBonusCoins',
+               'adminDisplayName', 'maintenanceMode', 'maintenanceMessage', 'maintenanceEta',
+               'updatedAt'
+             ]) &&
+             data.globalRtpOffset is int && data.globalRtpOffset >= -30 && data.globalRtpOffset <= 30 &&
+             data.depositsEnabled is bool &&
+             data.withdrawalsEnabled is bool &&
+             data.bannerTitle is string && data.bannerTitle.size() >= 1 && data.bannerTitle.size() <= 60 &&
+             data.bannerPrizeText is string && data.bannerPrizeText.size() >= 1 && data.bannerPrizeText.size() <= 40 &&
+             data.welcomeBonus is number && data.welcomeBonus >= 0 && data.welcomeBonus <= 50000 &&
+             data.dailyBonusCoins is number && data.dailyBonusCoins >= 0 && data.dailyBonusCoins <= 5000 &&
+             data.adminDisplayName is string && data.adminDisplayName.size() >= 1 && data.adminDisplayName.size() <= 40 &&
+             (!('maintenanceMode' in data) || data.maintenanceMode is bool) &&
+             (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 240)) &&
+             (!('maintenanceEta' in data) || (data.maintenanceEta is string && data.maintenanceEta.size() <= 40)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['label', 'createdAt']) &&
+             data.keys().hasOnly(['label', 'createdAt']) &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdminSecurity(data) {
+      return data.keys().hasAll(['pinSalt', 'pinHash', 'updatedAt']) &&
+             data.keys().hasOnly(['pinSalt', 'pinHash', 'updatedAt']) &&
+             data.pinSalt is string && data.pinSalt.size() >= 12 && data.pinSalt.size() <= 64 &&
+             data.pinHash is string && data.pinHash.size() >= 32 && data.pinHash.size() <= 128 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportChat(data, docUserId) {
+      return data.keys().hasAll([
+               'userId', 'userDisplayName', 'userPhone', 'lastMessage',
+               'lastSenderRole', 'unreadForAdmin', 'unreadForUser', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'userDisplayName', 'userPhone', 'lastMessage',
+               'lastSenderRole', 'unreadForAdmin', 'unreadForUser', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == docUserId && isValidId(data.userId) &&
+             data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 40 &&
+             data.userPhone is string && data.userPhone.size() <= 20 &&
+             data.lastMessage is string && data.lastMessage.size() >= 1 && data.lastMessage.size() <= 300 &&
+             data.lastSenderRole in ['USER', 'ADMIN'] &&
+             data.unreadForAdmin is int && data.unreadForAdmin >= 0 && data.unreadForAdmin <= 9999 &&
+             data.unreadForUser is int && data.unreadForUser >= 0 && data.unreadForUser <= 9999 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'senderRole', 'text', 'createdAt']) &&
+             data.keys().hasOnly(['senderId', 'senderName', 'senderRole', 'text', 'createdAt']) &&
+             data.senderId is string && isValidId(data.senderId) &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             data.senderRole in ['USER', 'ADMIN'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. PRIVATE USER PROFILES & WALLETS (PII isolated) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUser(incoming(), userId) &&
+                       incoming().balance == 1000 &&
+                       incoming().vipLevel == 1 &&
+                       incoming().totalWon == 0 &&
+                       incoming().totalWagered == 0 &&
+                       incoming().spinsCount == 0 &&
+                       incoming().dailyStreak == 0 &&
+                       incoming().lastBonusEpochDay == 0 &&
+                       incoming().accountStatus == 'ACTIVE';
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUser(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Tier 1: Admin wallet credit/debit, VIP, phone & status control
+                         (isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'balance', 'vipLevel', 'accountStatus', 'displayName', 'phoneNumber', 'updatedAt'
+                           ])
+                         ) ||
+                         // Tier 2a: Player profile / mobile number registration & edit
+                         (isOwner(userId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'avatarIndex', 'phoneNumber', 'updatedAt'
+                           ])
+                         ) ||
+                         // Tier 2b: Player completes an arcade round (single spin increment)
+                         (isOwner(userId) &&
+                           existing().accountStatus == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'balance', 'totalWon', 'totalWagered', 'spinsCount', 'vipLevel', 'updatedAt'
+                           ]) &&
+                           incoming().spinsCount == existing().spinsCount + 1 &&
+                           incoming().totalWagered > existing().totalWagered &&
+                           incoming().totalWagered <= existing().totalWagered + 100000 &&
+                           incoming().totalWon >= existing().totalWon &&
+                           incoming().balance <= existing().balance + 500000
+                         ) ||
+                         // Tier 2c: Player claims daily virtual coin check-in bonus (once per epoch day)
+                         (isOwner(userId) &&
+                           existing().accountStatus == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'balance', 'dailyStreak', 'lastBonusEpochDay', 'updatedAt'
+                           ]) &&
+                           incoming().lastBonusEpochDay > existing().lastBonusEpochDay &&
+                           incoming().dailyStreak <= existing().dailyStreak + 1 &&
+                           incoming().balance > existing().balance &&
+                           incoming().balance <= existing().balance + 5000
+                         )
+                       );
+
+      allow delete: if false;
+
+      // Immutable per-user round history subcollection
+      match /game_history/{spinId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(spinId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isBootstrappedAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(spinId) &&
+                         isOwner(userId) &&
+                         isValidGameHistory(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 2. PUBLIC NON-PII LEADERBOARD ---
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.listed == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (isOwner(userId) || isAdmin()) &&
+                       isValidLeaderboard(incoming(), userId) &&
+                       incoming().listed == true;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidLeaderboard(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (isOwner(userId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'avatarIndex', 'vipLevel', 'totalWon', 'biggestWin', 'updatedAt'
+                           ]) &&
+                           incoming().totalWon >= existing().totalWon &&
+                           incoming().biggestWin >= existing().biggestWin
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- 3. ARCADE GAMES & ADMIN RTP % CONTROL ---
+    match /games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) && (existing().enabled == true || isAdmin());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.enabled == true);
+
+      allow create: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       isValidGame(incoming()) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       isValidGame(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isAdmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'subtitle', 'category', 'engineType', 'artworkKey',
+                         'rtpPercent', 'winBoostDelta', 'volatility', 'minBet', 'maxBet',
+                         'jackpotPool', 'badge', 'featured', 'enabled', 'sortOrder', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(gameId) && isAdmin();
+    }
+
+    // --- 4. DEPOSIT & WITHDRAWAL METHODS (ADMIN ONLY WRITE) ---
+    match /payment_methods/{methodId} {
+      allow get: if isSignedIn() && isValidId(methodId) && (existing().enabled == true || isAdmin());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.enabled == true);
+
+      allow create: if isSignedIn() &&
+                       isValidId(methodId) &&
+                       isValidPaymentMethod(incoming()) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(methodId) &&
+                       isValidPaymentMethod(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isAdmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'direction', 'accountTitle', 'accountNumber', 'instructions',
+                         'minAmount', 'maxAmount', 'enabled', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(methodId) && isAdmin();
+    }
+
+    // --- 5. WALLET DEPOSIT & WITHDRAWAL REQUESTS ---
+    match /wallet_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidWalletRequest(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('reviewedBy' in incoming()) &&
+                       !('adminNote' in incoming()) &&
+                       exists(/databases/$(database)/documents/payment_methods/$(incoming().methodId)) &&
+                       get(/databases/$(database)/documents/payment_methods/$(incoming().methodId)).data.enabled == true;
+
+      // Only Admin may approve or reject; terminal states are locked after review
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidWalletRequest(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().requestType == existing().requestType &&
+                       incoming().methodId == existing().methodId &&
+                       incoming().amount == existing().amount &&
+                       incoming().createdAt == existing().createdAt &&
+                       isAdmin() &&
+                       existing().status == 'PENDING' &&
+                       incoming().status in ['APPROVED', 'REJECTED'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'adminNote', 'reviewedBy', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(requestId) && isAdmin();
+    }
+
+    // --- 6. GLOBAL APP SETTINGS & MAINTENANCE MODE ---
+    match /app_settings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'global';
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       settingId == 'global' &&
+                       isValidAppSettings(incoming()) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       settingId == 'global' &&
+                       isValidAppSettings(incoming()) &&
+                       isAdmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'globalRtpOffset', 'depositsEnabled', 'withdrawalsEnabled',
+                         'bannerTitle', 'bannerPrizeText', 'welcomeBonus', 'dailyBonusCoins',
+                         'adminDisplayName', 'maintenanceMode', 'maintenanceMessage', 'maintenanceEta',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // --- 7. ADMIN REGISTRY ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isBootstrappedAdmin() && isValidId(uid) && isValidAdminRecord(incoming());
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // --- 8. ADMIN MASTER CODE HASH (ADMIN ONLY — ZERO CLIENT ACCESS FOR PLAYERS) ---
+    match /admin_security/{docId} {
+      allow get: if isAdmin() && docId == 'master_code';
+      allow list: if false;
+      allow create, update: if isAdmin() && docId == 'master_code' && isValidAdminSecurity(incoming());
+      allow delete: if isAdmin() && docId == 'master_code';
+    }
+
+    // --- 9. REAL-TIME LIVE SUPPORT CHAT (PLAYER <-> ADMIN) ---
+    match /support_chats/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidSupportChat(incoming(), userId) &&
+                       ((isOwner(userId) && incoming().lastSenderRole == 'USER') || isAdmin());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidSupportChat(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (isOwner(userId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'userDisplayName', 'userPhone', 'lastMessage',
+                             'lastSenderRole', 'unreadForAdmin', 'unreadForUser', 'updatedAt'
+                           ]) &&
+                           (incoming().lastSenderRole == 'USER' ||
+                            incoming().diff(existing()).affectedKeys().hasOnly(['unreadForUser', 'updatedAt']))
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isBootstrappedAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(messageId) &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().senderId == request.auth.uid && (
+                           (isOwner(userId) && incoming().senderRole == 'USER') ||
+                           (isAdmin() && incoming().senderRole == 'ADMIN')
+                         );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
